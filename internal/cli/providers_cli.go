@@ -1362,6 +1362,10 @@ func applyPairs(p *provider.Provider, pairs []string) error {
 			default:
 				return fmt.Errorf("balance.method=GET|POST, not %q", v)
 			}
+		case "balance.body":
+			// what that POST sends, for an endpoint that reads its
+			// parameters from a JSON body; {key} in it is the key
+			p.BalanceBody = v
 		case "balance.token":
 			p.BalanceToken = v
 		case "access.key":

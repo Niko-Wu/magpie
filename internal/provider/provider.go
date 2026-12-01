@@ -691,10 +691,16 @@ type Provider struct {
 	// magpie knows need neither.
 	BalanceURL  string `json:"balanceURL,omitempty"`
 	BalancePath string `json:"balancePath,omitempty"`
-	// BalanceMethod is how BalanceURL is asked: "" (or GET), or POST with
-	// no body, for an endpoint that answers only a POST (#2368). Any other
-	// is refused when the balance is read (balanceMethodOf).
+	// BalanceMethod is how BalanceURL is asked: "" (or GET), or POST, for
+	// an endpoint that answers only a POST (#2368). Any other is refused
+	// when the balance is read (balanceMethodOf).
 	BalanceMethod string `json:"balanceMethod,omitempty"`
+	// BalanceBody is what that POST sends as its body, for an endpoint
+	// that reads its parameters from a JSON body and not the URL; {key}
+	// in it is the key, as in BalanceURL. Empty, the POST goes with no
+	// body. Set with any method but POST, it is refused when the balance
+	// is read, as that method is.
+	BalanceBody string `json:"balanceBody,omitempty"`
 	// NoBalanceProbe turns off the look for a balance query on a relay
 	// added with no Balance URL (balance_probe.go).
 	NoBalanceProbe bool `json:"noBalanceProbe,omitempty"`

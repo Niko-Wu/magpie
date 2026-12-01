@@ -850,6 +850,45 @@ func TestBalanceMethod(t *testing.T) {
 	}
 }
 
+// A Balance body is what a POST sends, for an endpoint that reads its
+// parameters from a JSON body and not the URL: sent with Content-Type
+// JSON, its {key} the key, and refused on any method but POST rather than
+// asked without it.
+func TestBalanceBody(t *testing.T) {
+	var got []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		got = append(got, r.Method+" "+r.Header.Get("Content-Type")+" "+string(b))
+		w.Write([]byte(`{"remaining":42}`))
+	}))
+	defer srv.Close()
+	base := Provider{ID: "relay", Chat: srv.URL + "/v1", Key: "sk-1", BalanceURL: srv.URL + "/internal/access", BalancePath: "remaining"}
+	p := base
+	p.BalanceMethod, p.BalanceBody = "POST", `{"staff_id":["1"],"k":"{key}"}`
+	got = nil
+	amount, ok, err := Balance(context.Background(), p)
+	if len(got) != 1 || got[0] != `POST application/json {"staff_id":["1"],"k":"sk-1"}` {
+		t.Fatalf("asked %q", got)
+	}
+	if err != nil || !ok || amount != "42.00" {
+		t.Fatalf("balance = %q %v %v", amount, ok, err)
+	}
+	for _, m := range []string{"", "GET"} {
+		p := base
+		p.BalanceMethod, p.BalanceBody = m, `{"staff_id":["1"]}`
+		got = nil
+		if _, _, err := Balance(context.Background(), p); err == nil || len(got) != 0 {
+			t.Errorf("%q: a body went without a POST: err %v, asked %q", m, err, got)
+		}
+	}
+	p = base
+	p.BalanceMethod = "POST"
+	got = nil
+	if _, _, err := Balance(context.Background(), p); err != nil || len(got) != 1 || got[0] != "POST  " {
+		t.Errorf("no body: err %v, asked %q", err, got)
+	}
+}
+
 // DeepSeek's card tells its granted credit apart from the money topped
 // up (wwcraft_ on Discord), under the total, which stays the figure the
 // trend follows and an alert reads; an account with nothing granted has

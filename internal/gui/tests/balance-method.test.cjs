@@ -68,8 +68,10 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
             const method = page.locator(".editor .bal-method");
             await method.waitFor();
             const name = tr(lang, "Balance request method");
-            const tip = tr(lang, "How the Balance URL is asked: GET, or POST with no body for a vendor that answers only a POST");
-            assert(name && tip, `${lang} has both new strings`);
+            const tip = tr(lang, "How the Balance URL is asked: GET, or POST — with the Balance body where one is typed, POST with no body where none is");
+            const bodyName = tr(lang, "Balance body");
+            const bodyTip = tr(lang, "Sent with the POST, for a vendor that reads what it asks from a JSON body; {key} in it is each key's own");
+            assert(name && tip && bodyName && bodyTip, `${lang} has all the new strings`);
             assert.equal(await method.getAttribute("aria-label"), name);
             assert.equal(await method.getAttribute("title"), tip);
             const pressed = async () => method.locator(".opt[aria-pressed=true]").textContent();
@@ -86,23 +88,27 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
             });
             assert.deepEqual(layout, { segs: true, url: true, page: true }, "the method and the URL fit side by side");
 
-            // pick the other one, then ask and save
+            // pick the other one, type a body for a POST, then ask and save
             const to = saved ? "GET" : "POST";
             await method.getByRole("button", { name: to, exact: true }).click();
             assert.equal(await pressed(), to);
             assert.equal(posted.length, 0, "picking a method changes only the draft");
+            const bodyBox = page.locator(".editor .bal-body");
+            await bodyBox.fill('{"staff_id":["1"]}');
             const check = page.locator(".editor").getByRole("button", { name: tr(lang, "Check balance"), exact: true });
             const asked = page.waitForResponse((r) => new URL(r.url()).pathname === "/api/provider/balance");
             await check.click();
             await asked;
             const want = to === "POST" ? "POST" : "";
             assert.equal(posted.find((p) => p.action === "balance").body.balanceMethod, want, "Check balance asks as the form has it");
+            assert.equal(posted.find((p) => p.action === "balance").body.balanceBody, '{"staff_id":["1"]}', "Check balance sends the body as the form has it");
             const saveName = tr(lang, "Save");
             const response = page.waitForResponse((r) => new URL(r.url()).pathname === "/api/provider/save");
             await page.locator(".editor .bar").getByRole("button", { name: saveName, exact: true }).click();
             await response;
             const body = posted.find((p) => p.action === "save").body;
             assert.equal(body.balanceMethod, want, "Save keeps the method");
+            assert.equal(body.balanceBody, '{"staff_id":["1"]}', "Save keeps the body");
             assert.equal(body.balanceURL, relay.balanceURL);
             assert.deepEqual(errors, []);
             await context.close();

@@ -1573,9 +1573,22 @@ func balanceRead(ctx context.Context, p Provider) (amount string, parts, split [
 			return "", nil, nil, nil, false, true, err
 		}
 	}
-	req, err := http.NewRequestWithContext(ctx, method, withBalanceKey(src.url, p.Key, true), nil)
+	// a body goes with the POST the user named, for an endpoint that reads
+	// its parameters from a JSON body and not the URL; {key} in it is the
+	// key, as in the URL
+	var body io.Reader
+	if strings.TrimSpace(p.BalanceBody) != "" {
+		if method != http.MethodPost {
+			return "", nil, nil, nil, false, true, errors.New("the balance body is sent with POST (balanceMethod), not with " + method)
+		}
+		body = strings.NewReader(withBalanceKey(p.BalanceBody, p.Key, false))
+	}
+	req, err := http.NewRequestWithContext(ctx, method, withBalanceKey(src.url, p.Key, true), body)
 	if err != nil {
 		return "", nil, nil, nil, false, true, err
+	}
+	if body != nil {
+		req.Header.Set("Content-Type", "application/json")
 	}
 	if src.token != "" {
 		// a named endpoint still gets the provider's headers, which is

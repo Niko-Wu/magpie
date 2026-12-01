@@ -34,4 +34,19 @@ func TestProviderSetBalanceMethod(t *testing.T) {
 			t.Errorf("a refused %q left %q", v, got)
 		}
 	}
+	// balance.body= is what the POST sends, {} where the user asked it empty
+	if _, err := printed(t, func() error {
+		return providerCmd([]string{"provider", "set", "a", "balance.body=" + `{"staff_id":["1"]}`})
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if got := mustFind(t, "a").BalanceBody; got != `{"staff_id":["1"]}` {
+		t.Fatalf("balance.body= kept %q", got)
+	}
+	if _, err := printed(t, func() error { return providerCmd([]string{"provider", "set", "a", "balance.body="}) }); err != nil {
+		t.Fatal(err)
+	}
+	if got := mustFind(t, "a").BalanceBody; got != "" {
+		t.Fatalf("balance.body= emptied kept %q", got)
+	}
 }
